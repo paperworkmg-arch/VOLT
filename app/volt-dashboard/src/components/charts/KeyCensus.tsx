@@ -17,6 +17,7 @@ const BAR_H = 14
 const MT = 6
 const LABEL_W = 30
 const MAX_BAR = 196
+const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
 
 interface Props {
   tracks: Track[]
@@ -29,15 +30,14 @@ export default function KeyCensus({ tracks, filters, onCrossFilter }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const TOTAL_TRACKS = tracks.length
 
-  const KEYS = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'] as const
-
   const KEY_COUNTS = useMemo(
     () => KEYS.map((k) => ({ key: k, count: tracks.filter((t) => t.key === k).length })),
     [tracks],
   )
 
   const H = MT * 2 + KEY_COUNTS.length * ROW
-  const max = Math.max(...KEY_COUNTS.map((k) => k.count)) || 1
+  const maxCount = Math.max(...KEY_COUNTS.map((k) => k.count))
+  const max = maxCount || 1
   const ANCHOR_KEY = KEY_COUNTS.reduce((a, b) => (b.count > a.count ? b : a), KEY_COUNTS[0])?.key ?? 'C'
 
   useGSAP(
@@ -87,7 +87,7 @@ export default function KeyCensus({ tracks, filters, onCrossFilter }: Props) {
           viewBox={`0 0 ${W} ${H}`}
           className="w-full"
           role="img"
-          aria-label={`Key signature census across ${TOTAL_TRACKS} tracks; modal key ${ANCHOR_KEY} with ${max} tracks`}
+          aria-label={`Key signature census across ${TOTAL_TRACKS} tracks; modal key ${ANCHOR_KEY} with ${maxCount} tracks`}
         >
           {KEY_COUNTS.map(({ key, count }, i) => {
             const y = MT + i * ROW

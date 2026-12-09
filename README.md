@@ -26,6 +26,25 @@ Unified production platform for Volt Records - combines audio AI tools, business
 
 ## Quick Start
 
+### Docker Compose (recommended for development)
+
+`docker-compose.base44.yml` runs both halves of the dashboard from source with hot reload:
+
+```bash
+docker compose -f docker-compose.base44.yml up -d --build
+```
+
+| Service    | Port              | Notes                                                                 |
+| ---------- | ----------------- | --------------------------------------------------------------------- |
+| `frontend` | `3000` (published) | Vite dev server; proxies `/api`, `/webhook` and `/process` to the backend |
+| `backend`  | `8500` (internal)  | Uvicorn with `--reload`; SQLite data lives in `app/dashboard/data/`    |
+
+- The frontend proxy target comes from `OMNI_API_TARGET` (compose sets `http://backend:8500`; it defaults to `http://127.0.0.1:8500` when unset).
+- No external database is needed — the catalog lives in `app/dashboard/data/vault/vault.db` and the schema is created on first boot.
+- LLM keys (`KIMI_API_KEY`, `OPENROUTER_API_KEY`, `GOOGLE_API_KEY`, `XAI_API_KEY`) are optional: the dashboard renders without them, but the agent/chat features stay disabled.
+- Health checks: `curl http://localhost:3000` (frontend) and `curl http://localhost:3000/api/health` (backend through the proxy).
+- Stop the stack with `docker compose -f docker-compose.base44.yml down`.
+
 ### Prerequisites
 
 - Python 3.10+
@@ -173,6 +192,24 @@ npm run dev
 cd app/dashboard
 python omni.py
 ```
+
+### Tests
+
+```bash
+cd app/volt-dashboard
+npm test          # vitest + jsdom + Testing Library (npm run test:watch for watch mode)
+```
+
+`src/components/charts/KeyCensus.test.tsx` and `src/sections/KpiStrip.test.tsx` cover the empty-catalog path: a zero-track catalog, a summary with missing fields, and the loading skeleton must all render without `NaN`, `undefined` or `Infinity`, while a populated catalog still produces the expected counts and percentages. The suite runs in the `Build and Test` workflow before the production build.
+
+## Recent Fixes
+
+### Dashboard rendering with an empty catalog
+
+- **KeyCensus** (`src/components/charts/KeyCensus.tsx`): the bar-scale divisor is clamped (`max || 1`), so an empty catalog renders twelve zero-width bars instead of `NaN` SVG widths; the chart's accessible label now reports the real modal count (`0`) rather than the clamped divisor.
+- **KpiStrip** (`src/sections/KpiStrip.tsx`): the tempo sparkline clamps its bin maximum (`max || 1`) so zero tracks no longer produce `NaN` path coordinates, and the KPI cards guard every metric with `?? 0` / `|| 0` and skip percentage math when the catalog is empty (`0.00`, `0.0%`, `RANGE 0.0 — 0.0 BPM`).
+- **StrategySpark**: bucket offsets are computed up front instead of mutating a cursor during render, clearing the `react-hooks/immutability` lint error.
+- Earlier commits added `Number.isFinite` / `.toFixed()` guards across the remaining numeric formatters.
 
 ## License
 
