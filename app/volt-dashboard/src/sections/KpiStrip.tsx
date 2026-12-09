@@ -67,12 +67,13 @@ function HpiSpark() {
 function StrategySpark({ buckets }: { buckets: { bucket: string; count: number }[] }) {
   const total = buckets.reduce((s, b) => s + b.count, 0) || 1
   const map = Object.fromEntries(buckets.map((b) => [b.bucket, b.count]))
-  let x = 2
+  const widths = BUCKETS.map((bucket) => Math.max(2, ((map[bucket] || 0) / total) * 92))
+  const offsets = widths.map((_, i) => 2 + widths.slice(0, i).reduce((s, w) => s + w + 1.5, 0))
   return (
     <svg width="96" height="28" viewBox="0 0 96 28" aria-hidden className="opacity-60 transition-opacity duration-150 group-hover:opacity-100">
-      {BUCKETS.map((bucket) => {
-        const count = map[bucket] || 0
-        const w = Math.max(2, (count / total) * 92)
+      {BUCKETS.map((bucket, i) => {
+        const w = widths[i]
+        const x = offsets[i]
         const seg = (
           <motion.rect
             key={bucket}
@@ -90,7 +91,6 @@ function StrategySpark({ buckets }: { buckets: { bucket: string; count: number }
             style={{ transformOrigin: `${x}px 14px` }}
           />
         )
-        x += w + 1.5
         return seg
       })}
     </svg>
@@ -103,7 +103,7 @@ function BpmSpark({ tracks }: { tracks: { bpm: number }[] }) {
     const idx = Math.min(11, Math.max(0, Math.floor(((t.bpm - 60) / 130) * 12)))
     bins[idx] += 1
   }
-  const max = Math.max(...bins)
+  const max = Math.max(...bins) || 1
   const pts = bins.map((c, i) => [2 + (i * 92) / 11, 24 - (c / max) * 20] as const)
   const d = pts.map(([x, y], i) => `${i === 0 ? 'M' : 'L'}${Number.isFinite(x) ? x.toFixed(1) : '0.0'},${Number.isFinite(y) ? y.toFixed(1) : '0.0'}`).join(' ')
   const [ex, ey] = pts[pts.length - 1]
