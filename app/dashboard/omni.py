@@ -792,6 +792,14 @@ async def lifespan(app):
     _contacts_module.init_contacts_db()
     _init_crm()
 
+    # Seed the Volt catalog on a fresh vault (idempotent — never duplicates rows)
+    try:
+        seeded = _catalog_vault.seed_catalog_if_empty(str(BASE / "data" / "tracks.json"))
+        if seeded:
+            await log_activity("catalog", f"Seeded {seeded} catalog tracks from tracks.json")
+    except Exception as e:
+        print(f"Catalog seed failed: {e}")
+
     # Start audio ingestion watcher
     ingest_handler = AudioIngestionHandler()
     ingest_observer.schedule(ingest_handler, str(WATCH_DIR), recursive=False)
@@ -2140,6 +2148,10 @@ async def api_catalog_keys():
 @app.get("/api/catalog/buckets")
 async def api_catalog_buckets():
     return _catalog_vault.get_catalog_by_bucket()
+
+@app.get("/api/catalog/hpi-distribution")
+async def api_catalog_hpi_distribution():
+    return _catalog_vault.get_catalog_hpi_distribution()
 
 @app.get("/api/catalog/search")
 async def api_catalog_search(q: str = "", limit: int = 50):

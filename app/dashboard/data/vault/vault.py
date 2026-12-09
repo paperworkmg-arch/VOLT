@@ -866,6 +866,40 @@ class Vault:
             rows = conn.execute("SELECT * FROM v_bucket_distribution").fetchall()
             return [dict(r) for r in rows]
 
+    def get_catalog_hpi_distribution(
+        self, lo: float = 5.0, width: float = 0.5, bins: int = 8
+    ) -> List[Dict[str, Any]]:
+        """HPI histogram over fixed bins, clamped into the first/last bin."""
+        counts = [0] * bins
+        with self._connect() as conn:
+            rows = conn.execute("SELECT hpi FROM catalog_tracks").fetchall()
+        for row in rows:
+            idx = min(bins - 1, max(0, int((row["hpi"] - lo) // width)))
+            counts[idx] += 1
+        return [
+            {"lo": round(lo + i * width, 2), "hi": round(lo + (i + 1) * width, 2), "count": counts[i]}
+            for i in range(bins)
+        ]
+
+    def seed_catalog_if_empty(self, json_path: str) -> int:
+        """Import tracks from a JSON file only when the catalog is empty.
+
+        Idempotent: existing rows are never touched or duplicated, so repeated
+        startups (including uvicorn reloads) leave the catalog unchanged.
+        Returns the number of tracks imported (0 when data already exists).
+        """
+        with self._connect() as conn:
+            existing = conn.execute(
+                "SELECT COUNT(*) AS c FROM catalog_tracks"
+            ).fetchone()["c"]
+        if existing:
+            return 0
+        path = Path(json_path)
+        if not path.is_file():
+            return 0
+        tracks = json.loads(path.read_text(encoding="utf-8"))
+        return self.import_catalog_tracks(tracks, source_file=path.name)
+
     def search_catalog(self, query: str, limit: int = 50) -> List[Dict[str, Any]]:
         """Full-text search over catalog."""
         with self._connect() as conn:
