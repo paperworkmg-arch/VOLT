@@ -15,7 +15,9 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # Vite 7 and Vitest 5 need Node 22 (the vitest worker pool loads
+          # undici, which requires Node 22's zstd support).
+          node-version: '22'
           cache: 'npm'
           cache-dependency-path: app/volt-dashboard/package-lock.json
 
